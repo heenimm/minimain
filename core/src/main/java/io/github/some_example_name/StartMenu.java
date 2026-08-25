@@ -11,16 +11,16 @@ import io.github.some_example_name.world.BlockType;
 import io.github.some_example_name.world.Level;
 import io.github.some_example_name.world.TileAtlas;
 
+/** Start window with clickable level cards. Locked levels need score. */
 public final class StartMenu {
-    private static final float CARD_W = 560f;
-    private static final float CARD_H = 96f;
-    private static final float CARD_GAP = 10f;
-
     private final Rectangle[] cards;
     private final Rectangle victoryCard = new Rectangle();
     private final Rectangle victoryButton = new Rectangle();
     private final GlyphLayout layout = new GlyphLayout();
     private int hovered = -1;
+    private float s = 1f;
+    private float cardW = 560f;
+    private float cardH = 96f;
 
     public StartMenu() {
         cards = new Rectangle[Level.values().length];
@@ -30,10 +30,26 @@ public final class StartMenu {
     }
 
     public void layout(float width, float height) {
-        float x = (width - CARD_W) * 0.5f;
-        float y = height - 168f - CARD_H;
+        s = GameFonts.uiScale();
+        int n = cards.length;
+        float gap = u(12);
+        float header = u(150);
+        float footer = u(52);
+        cardW = Math.min(width - u(40), u(720));
+        cardH = u(110);
+        float need = header + footer + n * cardH + (n - 1) * gap;
+        if (need > height) {
+            float shrink = height / need;
+            header *= shrink;
+            footer *= shrink;
+            gap *= shrink;
+            cardH *= shrink;
+            cardW = Math.min(cardW, width - u(40) * shrink);
+        }
+        float x = (width - cardW) * 0.5f;
+        float y = height - header - cardH;
         for (int i = 0; i < cards.length; i++) {
-            cards[i].set(x, y - i * (CARD_H + CARD_GAP), CARD_W, CARD_H);
+            cards[i].set(x, y - i * (cardH + gap), cardW, cardH);
         }
     }
 
@@ -56,12 +72,12 @@ public final class StartMenu {
 
     public void drawVictory(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font,
                             float width, float height, String levelTitle, int score, String unlockMessage) {
-        float cardW = 560f;
-        float cardH = 320f;
+        float cardW = Math.min(width - u(48), u(620));
+        float cardH = u(340);
         victoryCard.set((width - cardW) * 0.5f, (height - cardH) * 0.5f, cardW, cardH);
-        float btnW = 280f;
-        float btnH = 56f;
-        victoryButton.set(victoryCard.x + (cardW - btnW) * 0.5f, victoryCard.y + 36f, btnW, btnH);
+        float btnW = Math.min(cardW - u(48), u(320));
+        float btnH = u(72);
+        victoryButton.set(victoryCard.x + (cardW - btnW) * 0.5f, victoryCard.y + u(40), btnW, btnH);
         boolean hot = victoryButton.contains(mouseX(), mouseY());
 
         shapes.setProjectionMatrix(batch.getProjectionMatrix());
@@ -69,9 +85,9 @@ public final class StartMenu {
         shapes.setColor(0f, 0f, 0f, 0.62f);
         shapes.rect(0f, 0f, width, height);
         shapes.setColor(0f, 0f, 0f, 0.55f);
-        shapes.rect(victoryCard.x + 6f, victoryCard.y - 6f, cardW, cardH);
+        shapes.rect(victoryCard.x + u(6), victoryCard.y - u(6), cardW, cardH);
         shapes.setColor(0.95f, 0.82f, 0.22f, 1f);
-        shapes.rect(victoryCard.x - 5f, victoryCard.y - 5f, cardW + 10f, cardH + 10f);
+        shapes.rect(victoryCard.x - u(5), victoryCard.y - u(5), cardW + u(10), cardH + u(10));
         shapes.setColor(0.18f, 0.16f, 0.12f, 0.98f);
         shapes.rect(victoryCard.x, victoryCard.y, cardW, cardH);
         if (hot) {
@@ -79,7 +95,7 @@ public final class StartMenu {
         } else {
             shapes.setColor(0.55f, 0.42f, 0.12f, 1f);
         }
-        shapes.rect(victoryButton.x - 3f, victoryButton.y - 3f, btnW + 6f, btnH + 6f);
+        shapes.rect(victoryButton.x - u(3), victoryButton.y - u(3), btnW + u(6), btnH + u(6));
         shapes.setColor(hot ? 0.42f : 0.28f, hot ? 0.32f : 0.22f, 0.1f, 1f);
         shapes.rect(victoryButton.x, victoryButton.y, btnW, btnH);
         shapes.end();
@@ -88,23 +104,23 @@ public final class StartMenu {
         font.getData().setScale(2.2f);
         font.setColor(0.98f, 0.84f, 0.22f, 1f);
         layout.setText(font, "Победа!");
-        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - 42f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - u(48));
 
         font.getData().setScale(1.15f);
         font.setColor(0.9f, 0.9f, 0.86f, 1f);
         layout.setText(font, "Вы очистили " + levelTitle);
-        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - 100f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - u(110));
 
         font.getData().setScale(1.1f);
         font.setColor(0.95f, 0.86f, 0.4f, 1f);
         layout.setText(font, "Очки: " + score);
-        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - 138f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - u(150));
 
         if (unlockMessage != null && !unlockMessage.isEmpty()) {
             font.getData().setScale(1.05f);
             font.setColor(0.55f, 0.92f, 0.45f, 1f);
             layout.setText(font, unlockMessage);
-            font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - 172f);
+            font.draw(batch, layout, (width - layout.width) * 0.5f, victoryCard.y + cardH - u(188));
         }
 
         font.getData().setScale(1.25f);
@@ -131,7 +147,7 @@ public final class StartMenu {
             boolean open = level.unlocked(score);
             boolean hot = i == hovered && open;
             shapes.setColor(0f, 0f, 0f, 0.55f);
-            shapes.rect(card.x + 5f, card.y - 5f, card.width, card.height);
+            shapes.rect(card.x + u(5), card.y - u(5), card.width, card.height);
             if (!open) {
                 shapes.setColor(0.12f, 0.12f, 0.13f, 1f);
             } else if (hot) {
@@ -139,7 +155,7 @@ public final class StartMenu {
             } else {
                 shapes.setColor(0.18f, 0.18f, 0.2f, 1f);
             }
-            shapes.rect(card.x - 4f, card.y - 4f, card.width + 8f, card.height + 8f);
+            shapes.rect(card.x - u(4), card.y - u(4), card.width + u(8), card.height + u(8));
             if (!open) {
                 shapes.setColor(0.1f, 0.1f, 0.11f, 0.96f);
             } else {
@@ -149,22 +165,25 @@ public final class StartMenu {
         }
         shapes.end();
 
+        float icon = Math.min(u(72), cardH - u(24));
+        float textX = cards[0].x + icon + u(28);
+
         batch.begin();
         batch.setColor(Color.WHITE);
-        font.getData().setScale(2.1f);
+        font.getData().setScale(2.2f);
         font.setColor(0.98f, 0.84f, 0.22f, 1f);
         layout.setText(font, "MINI MINECRAFT");
-        font.draw(batch, layout, (width - layout.width) * 0.5f, height - 42f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, height - u(36));
 
-        font.getData().setScale(1.1f);
+        font.getData().setScale(1.2f);
         font.setColor(0.95f, 0.86f, 0.4f, 1f);
         layout.setText(font, "Очки: " + score);
-        font.draw(batch, layout, (width - layout.width) * 0.5f, height - 82f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, height - u(78));
 
-        font.getData().setScale(1f);
+        font.getData().setScale(1.05f);
         font.setColor(0.78f, 0.78f, 0.74f, 1f);
         layout.setText(font, "Закрытые уровни открываются за очки");
-        font.draw(batch, layout, (width - layout.width) * 0.5f, height - 108f);
+        font.draw(batch, layout, (width - layout.width) * 0.5f, height - u(108));
 
         for (int i = 0; i < Level.values().length; i++) {
             Level level = Level.values()[i];
@@ -175,37 +194,41 @@ public final class StartMenu {
             } else {
                 batch.setColor(0.32f, 0.32f, 0.34f, 1f);
             }
-            batch.draw(atlas.region(level.icon), card.x + 18f, card.y + 16f, 64f, 64f);
+            batch.draw(atlas.region(level.icon), card.x + u(16), card.y + (card.height - icon) * 0.5f, icon, icon);
 
-            font.getData().setScale(1.25f);
+            font.getData().setScale(1.35f);
             if (!open) {
                 font.setColor(0.55f, 0.55f, 0.52f, 1f);
             } else {
                 font.setColor(i == hovered ? 1f : 0.96f, i == hovered ? 0.92f : 0.96f, i == hovered ? 0.45f : 0.9f, 1f);
             }
-            font.draw(batch, level.shortTitle + "  —  " + level.title, card.x + 100f, card.y + 68f);
+            font.draw(batch, level.shortTitle + "  —  " + level.title, textX, card.y + card.height * 0.68f);
 
-            font.getData().setScale(1f);
+            font.getData().setScale(1.1f);
             if (!open) {
                 font.setColor(0.92f, 0.55f, 0.32f, 1f);
-                font.draw(batch, "Закрыто  ·  нужно " + level.unlockScore + " очков", card.x + 100f, card.y + 36f);
+                font.draw(batch, "Закрыто  ·  нужно " + level.unlockScore + " очков", textX, card.y + card.height * 0.34f);
             } else {
                 font.setColor(0.78f, 0.78f, 0.74f, 1f);
-                font.draw(batch, level.description, card.x + 100f, card.y + 36f);
+                font.draw(batch, level.description, textX, card.y + card.height * 0.34f);
             }
         }
 
-        font.getData().setScale(1f);
+        font.getData().setScale(1.05f);
         font.setColor(0.7f, 0.7f, 0.66f, 1f);
-        layout.setText(font, "1–4 — выбор уровня     зомби +5     магма +8     зачистка +20");
-        font.draw(batch, layout, (width - layout.width) * 0.5f, 36f);
+        layout.setText(font, "Нажмите карточку     зомби +5     магма +8     зачистка +20");
+        font.draw(batch, layout, (width - layout.width) * 0.5f, u(34));
         batch.end();
         font.getData().setScale(1f);
         batch.setColor(Color.WHITE);
     }
 
+    private float u(float px) {
+        return px * s;
+    }
+
     private void drawBackground(SpriteBatch batch, TileAtlas atlas, float width, float height) {
-        float tile = 56f;
+        float tile = u(56);
         batch.begin();
         batch.setColor(0.55f, 0.55f, 0.55f, 1f);
         for (float y = 0; y < height + tile; y += tile) {

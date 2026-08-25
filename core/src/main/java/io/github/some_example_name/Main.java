@@ -21,6 +21,7 @@ import io.github.some_example_name.world.Level;
 import io.github.some_example_name.world.TileAtlas;
 import io.github.some_example_name.world.World;
 
+/** Mini Minecraft: 2D tile world with walking, mining and building. */
 public class Main extends ApplicationAdapter {
     private static final float VIEW_TILES_X = 32f;
     private static final int VICTORY_SCORE = 20;
@@ -456,21 +457,22 @@ public class Main extends ApplicationAdapter {
 
     private void drawUi() {
         float width = Gdx.graphics.getWidth();
-        float slot = 52f;
-        float pad = 6f;
+        float s = GameFonts.uiScale();
+        float slot = 52f * s;
+        float pad = 6f * s;
         float barWidth = HOTBAR.length * (slot + pad) - pad;
         float barX = (width - barWidth) * 0.5f;
-        float barY = 18f;
+        float barY = 18f * s;
 
         shapes.setProjectionMatrix(uiCamera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         drawHealthBar(width);
         shapes.setColor(0f, 0f, 0f, 0.45f);
-        shapes.rect(barX - 10f, barY - 10f, barWidth + 20f, slot + 20f);
+        shapes.rect(barX - 10f * s, barY - 10f * s, barWidth + 20f * s, slot + 20f * s);
         for (int i = 0; i < HOTBAR.length; i++) {
             float sx = barX + i * (slot + pad);
             shapes.setColor(i == selected ? 0.95f : 0.18f, i == selected ? 0.95f : 0.18f, i == selected ? 0.95f : 0.2f, 1f);
-            shapes.rect(sx - 3f, barY - 3f, slot + 6f, slot + 6f);
+            shapes.rect(sx - 3f * s, barY - 3f * s, slot + 6f * s, slot + 6f * s);
             shapes.setColor(0.12f, 0.12f, 0.14f, 0.9f);
             shapes.rect(sx, barY, slot, slot);
         }
@@ -481,10 +483,10 @@ public class Main extends ApplicationAdapter {
         batch.setColor(Color.WHITE);
         for (int i = 0; i < HOTBAR.length; i++) {
             float sx = barX + i * (slot + pad);
-            batch.draw(atlas.region(HOTBAR[i]), sx + 8f, barY + 8f, slot - 16f, slot - 16f);
+            batch.draw(atlas.region(HOTBAR[i]), sx + 8f * s, barY + 8f * s, slot - 16f * s, slot - 16f * s);
         }
         font.setColor(Color.WHITE);
-        font.draw(batch, world.level.shortTitle + " — " + world.level.title, 16f, Gdx.graphics.getHeight() - 16f);
+        font.draw(batch, world.level.shortTitle + " — " + world.level.title, 16f * s, Gdx.graphics.getHeight() - 16f * s);
         String hint;
         Level pair = world.level.pair();
         if (!pair.unlocked(score)) {
@@ -494,8 +496,8 @@ public class Main extends ApplicationAdapter {
         } else {
             hint = "Очки: " + score + "  ·  портал справа ведёт в парный мир";
         }
-        font.draw(batch, hint, 16f, Gdx.graphics.getHeight() - 38f);
-        font.draw(batch, "A/D — ходить   Пробел — прыжок   ЛКМ — бить / ломать   ПКМ — ставить   5 — факел   Esc — меню", 16f, Gdx.graphics.getHeight() - 60f);
+        font.draw(batch, hint, 16f * s, Gdx.graphics.getHeight() - 38f * s);
+        font.draw(batch, "A/D — ходить   Пробел — прыжок   ЛКМ — бить / ломать   ПКМ — ставить   5 — факел   Esc — меню", 16f * s, Gdx.graphics.getHeight() - 60f * s);
         if (player.dead) {
             font.setColor(1f, 0.35f, 0.28f, 1f);
             layout.setText(font, "Вы погибли — возрождение...");
@@ -503,24 +505,25 @@ public class Main extends ApplicationAdapter {
             font.setColor(Color.WHITE);
         }
         layout.setText(font, "Очки " + score);
-        font.draw(batch, layout, width - layout.width - 16f, Gdx.graphics.getHeight() - 16f);
+        font.draw(batch, layout, width - layout.width - 16f * s, Gdx.graphics.getHeight() - 16f * s);
         batch.end();
     }
 
     private void drawHealthBar(float width) {
+        float s = GameFonts.uiScale();
         int hearts = (int) Player.MAX_HP;
-        float size = 18f;
-        float gap = 4f;
+        float size = 18f * s;
+        float gap = 4f * s;
         float total = hearts * (size + gap) - gap;
         float x0 = (width - total) * 0.5f;
-        float y = Gdx.graphics.getHeight() - 92f;
+        float y = Gdx.graphics.getHeight() - 92f * s;
         for (int i = 0; i < hearts; i++) {
             float hx = x0 + i * (size + gap);
             shapes.setColor(0.12f, 0.08f, 0.08f, 0.85f);
             shapes.rect(hx, y, size, size);
             if (i < player.hp) {
                 shapes.setColor(0.86f, 0.16f, 0.16f, 1f);
-                shapes.rect(hx + 2f, y + 2f, size - 4f, size - 4f);
+                shapes.rect(hx + 2f * s, y + 2f * s, size - 4f * s, size - 4f * s);
             }
         }
     }

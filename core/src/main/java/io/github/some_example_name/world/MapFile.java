@@ -1,9 +1,9 @@
 package io.github.some_example_name.world;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -106,16 +106,17 @@ public final class MapFile {
     }
 
     private static FileHandle writableHandle(Level level) {
-        FileHandle internal = Gdx.files.internal(FOLDER + "/" + level.mapFileName);
-        try {
-            File file = internal.file().getAbsoluteFile();
-            File parent = file.getParentFile();
-            if (parent != null) {
-                parent.mkdirs();
-                return Gdx.files.absolute(file.getPath());
+        if (Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.Desktop) {
+            FileHandle internal = Gdx.files.internal(FOLDER + "/" + level.mapFileName);
+            try {
+                java.io.File file = internal.file().getAbsoluteFile();
+                java.io.File parent = file.getParentFile();
+                if (parent != null && (parent.isDirectory() || parent.mkdirs()) && parent.canWrite()) {
+                    return Gdx.files.absolute(file.getPath());
+                }
+            } catch (Exception ignored) {
+                // Assets may be inside a jar; fall back to local storage.
             }
-        } catch (Exception ignored) {
-            // Internal assets are read-only on Android; fall back to local storage.
         }
         FileHandle local = Gdx.files.local(FOLDER + "/" + level.mapFileName);
         local.parent().mkdirs();

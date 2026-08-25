@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.Disposable;
 import io.github.some_example_name.world.BlockType;
 import io.github.some_example_name.world.World;
 
+/** Steve-like character with gravity, jumps and block targeting. */
 public final class Player implements Disposable {
     public static final float WIDTH = 0.6f;
     public static final float HEIGHT = 1.8f;

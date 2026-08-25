@@ -10,6 +10,7 @@ import io.github.some_example_name.world.World;
 
 import java.util.Random;
 
+/** Walking/hopping mobs that chase and punch the player. */
 public final class Enemy {
     private static final float GRAVITY = 28f;
     private static Texture zombieSkin;
