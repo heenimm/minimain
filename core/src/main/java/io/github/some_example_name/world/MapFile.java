@@ -21,15 +21,11 @@ public final class MapFile {
     }
 
     public static FileHandle file(Level level) {
-        FileHandle internal = Gdx.files.internal(FOLDER + "/" + level.mapFileName);
-        if (internal.exists()) {
-            return internal;
-        }
         FileHandle local = Gdx.files.local(FOLDER + "/" + level.mapFileName);
         if (local.exists()) {
             return local;
         }
-        return internal;
+        return Gdx.files.internal(FOLDER + "/" + level.mapFileName);
     }
 
     public static boolean exists(Level level) {
