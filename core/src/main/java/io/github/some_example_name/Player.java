@@ -1,7 +1,5 @@
 package io.github.some_example_name;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -12,8 +10,12 @@ import com.badlogic.gdx.utils.Disposable;
 import io.github.some_example_name.world.BlockType;
 import io.github.some_example_name.world.World;
 
-/** Steve-like character with gravity, jumps and block targeting. */
 public final class Player implements Disposable {
+    public static final class InputState {
+        public float move;   // -1 .. 1
+        public boolean jump; // jump requested this frame
+    }
+
     public static final float WIDTH = 0.6f;
     public static final float HEIGHT = 1.8f;
     private static final float SPEED = 5.2f;
@@ -38,14 +40,16 @@ public final class Player implements Disposable {
     private float invuln;
     private float knockback;
     private final Texture skin;
+    private final GameAudio audio;
 
-    public Player(World world) {
+    public Player(World world, GameAudio audio) {
         this.x = world.spawnX() + 0.2f;
         this.y = world.spawnY() + 0.05f;
         this.skin = createSkin();
+        this.audio = audio;
     }
 
-    public void update(float dt, World world, Vector3 worldMouse) {
+    public void update(float dt, World world, Vector3 worldMouse, InputState input) {
         invuln = Math.max(0f, invuln - dt);
         if (dead) {
             vx = 0f;
@@ -54,14 +58,7 @@ public final class Player implements Disposable {
             move(world, 0f, vy * dt);
             return;
         }
-        float ax = 0f;
-        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
-            ax -= 1f;
-        }
-        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
-            ax += 1f;
-        }
-        vx = ax * SPEED + knockback;
+        vx = input.move * SPEED + knockback;
         knockback *= Math.max(0f, 1f - dt * 8f);
         if (Math.abs(knockback) < 0.15f) {
             knockback = 0f;
@@ -70,10 +67,10 @@ public final class Player implements Disposable {
         if (vy < -22f) {
             vy = -22f;
         }
-        if (onGround && (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || Gdx.input.isKeyJustPressed(Input.Keys.W)
-            || Gdx.input.isKeyJustPressed(Input.Keys.UP))) {
+        if (onGround && input.jump) {
             vy = JUMP;
             onGround = false;
+            audio.play("jump");
         }
 
         move(world, vx * dt, 0f);
@@ -116,6 +113,9 @@ public final class Player implements Disposable {
         if (hp <= 0f) {
             hp = 0f;
             dead = true;
+            audio.play("die");
+        } else {
+            audio.play("hurt");
         }
     }
 

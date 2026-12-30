@@ -4,8 +4,7 @@ import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
-import com.badlogic.gdx.Preferences;
-import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.Preferences;import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -13,6 +12,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
@@ -44,14 +44,27 @@ public class Main extends ApplicationAdapter {
     private Player player;
     private final Vector3 worldMouse = new Vector3();
     private final StartMenu startMenu = new StartMenu();
+    private final PauseMenu pauseMenu = new PauseMenu();
+    private final TouchControls touchControls = new TouchControls();
+    private final Rectangle pauseButton = new Rectangle();
+    private final Rectangle[] hotbarSlots = new Rectangle[HOTBAR.length];
+    private final Player.InputState inputState = new Player.InputState();
+    private GameAudio audio;
     private Preferences prefs;
     private int selected = 0;
     private int score;
     private float portalCooldown;
     private float deathTimer;
     private boolean inMenu = true;
+    private boolean paused;
     private boolean victory;
     private String unlockMessage = "";
+
+    public Main() {
+        for (int i = 0; i < hotbarSlots.length; i++) {
+            hotbarSlots[i] = new Rectangle();
+        }
+    }
 
     @Override
     public void create() {
@@ -64,6 +77,10 @@ public class Main extends ApplicationAdapter {
         uiCamera = new OrthographicCamera();
         atlas = new TileAtlas();
         prefs = Gdx.app.getPreferences("mini-minecraft");
+        audio = new GameAudio(prefs);
+        audio.playMenuMusic();
+        touchControls.enabled = Gdx.input.isPeripheralAvailable(Input.Peripheral.MultitouchScreen);
+        Gdx.input.setCatchKey(Input.Keys.BACK, true);
         score = prefs.getInteger("score", 0);
         long seed = System.currentTimeMillis();
         worlds = new World[Level.values().length];
@@ -73,12 +90,12 @@ public class Main extends ApplicationAdapter {
             levelMobs.add(Enemy.spawnFor(worlds[level.ordinal()]));
         }
         world = worlds[Level.ONE.ordinal()];
-        player = new Player(world);
+        player = new Player(world, audio);
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                if (inMenu) {
+                if (inMenu || paused) {
                     return false;
                 }
                 selected = Math.floorMod(selected + (amountY > 0 ? 1 : -1), HOTBAR.length);
@@ -87,17 +104,47 @@ public class Main extends ApplicationAdapter {
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                float uiY = Gdx.graphics.getHeight() - screenY;
                 if (inMenu) {
+                    if (startMenu.clickedMusic(screenX, uiY)) {
+                        audio.cycleMusicVolume();
+                        audio.play("click");
+                        return true;
+                    }
+                    if (startMenu.clickedSound(screenX, uiY)) {
+                        audio.cycleSoundVolume();
+                        return true;
+                    }
                     Level picked = startMenu.clickedLevel(score);
                     if (picked != null) {
+                        audio.play("click");
                         startLevel(picked);
                     }
                     return true;
                 }
                 if (victory) {
                     if (startMenu.clickedVictoryMenu()) {
+                        audio.play("click");
                         goToMenu();
                     }
+                    return true;
+                }
+                if (paused) {
+                    handlePauseClick();
+                    return true;
+                }
+                if (pauseButton.contains(screenX, uiY)) {
+                    audio.play("click");
+                    paused = true;
+                    return true;
+                }
+                if (touchControls.enabled && touchControls.contains(screenX, uiY)) {
+                    return true;
+                }
+                int slot = hotbarSlotAt(screenX, uiY);
+                if (slot >= 0) {
+                    selected = slot;
+                    audio.play("click");
                     return true;
                 }
                 handleClick(button);
@@ -124,13 +171,48 @@ public class Main extends ApplicationAdapter {
                     }
                     return true;
                 }
-                if (keycode == Input.Keys.ESCAPE) {
-                    goToMenu();
+                if (paused) {
+                    if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK
+                        || keycode == Input.Keys.ENTER || keycode == Input.Keys.P) {
+                        paused = false;
+                        audio.play("click");
+                    }
+                    return true;
+                }
+                if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.BACK || keycode == Input.Keys.P) {
+                    paused = true;
+                    audio.play("click");
                     return true;
                 }
                 return false;
             }
         });
+    }
+
+    private void handlePauseClick() {
+        switch (pauseMenu.clicked()) {
+            case RESUME:
+                paused = false;
+                audio.play("click");
+                break;
+            case TO_MENU:
+                audio.play("click");
+                goToMenu();
+                break;
+            case MUSIC_VOLUME:
+                audio.cycleMusicVolume();
+                audio.play("click");
+                break;
+            case SOUND_VOLUME:
+                audio.cycleSoundVolume();
+                break;
+            case MUTE:
+                audio.toggleMute();
+                audio.play("click");
+                break;
+            default:
+                break;
+        }
     }
 
     @Override
@@ -141,14 +223,28 @@ public class Main extends ApplicationAdapter {
         if (inMenu) {
             ScreenUtils.clear(0.12f, 0.1f, 0.08f, 1f);
             batch.setProjectionMatrix(uiCamera.combined);
-            startMenu.draw(batch, shapes, font, atlas, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), score);
+            startMenu.draw(batch, shapes, font, atlas, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), score, audio);
             return;
         }
 
         handleHotkeys();
         camera.unproject(worldMouse.set(Gdx.input.getX(), Gdx.input.getY(), 0f));
-        if (!victory) {
-            player.update(dt, world, worldMouse);
+        if (!victory && !paused) {
+            touchControls.update();
+            inputState.move = moveAxis();
+            inputState.jump = jumpRequested();
+            player.update(dt, world, worldMouse, inputState);
+            if (touchControls.enabled && !player.dead) {
+                if (touchControls.mineJustPressed()) {
+                    mine();
+                }
+                if (touchControls.placeJustPressed()) {
+                    place();
+                }
+                if (touchControls.torchJustPressed()) {
+                    placeTorch();
+                }
+            }
             updateEnemies(dt);
             updateDeath(dt);
             updatePortal(dt);
@@ -169,10 +265,34 @@ public class Main extends ApplicationAdapter {
         drawTorchGlow();
         drawTarget();
         drawUi();
+        touchControls.draw(shapes, batch, font);
+        if (paused) {
+            pauseMenu.draw(batch, shapes, font, audio, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        }
         if (victory) {
             startMenu.drawVictory(batch, shapes, font, Gdx.graphics.getWidth(), Gdx.graphics.getHeight(),
                 world.level.shortTitle + " — " + world.level.title, score, unlockMessage);
         }
+    }
+
+    private float moveAxis() {
+        float move = 0f;
+        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
+            move -= 1f;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
+            move += 1f;
+        }
+        if (touchControls.enabled) {
+            move = MathUtils.clamp(move + touchControls.moveAxis(), -1f, 1f);
+        }
+        return move;
+    }
+
+    private boolean jumpRequested() {
+        boolean keyboard = Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+            || Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP);
+        return keyboard || touchControls.enabled && touchControls.jumpJustPressed();
     }
 
     @Override
@@ -184,6 +304,8 @@ public class Main extends ApplicationAdapter {
         camera.setToOrtho(false, VIEW_TILES_X, VIEW_TILES_X * aspect);
         uiCamera.setToOrtho(false, width, height);
         startMenu.layout(width, height);
+        pauseMenu.layout(width, height);
+        touchControls.layout(width, height);
         if (!inMenu) {
             followPlayer();
         }
@@ -195,6 +317,7 @@ public class Main extends ApplicationAdapter {
         shapes.dispose();
         fonts.dispose();
         atlas.dispose();
+        audio.dispose();
         for (World saved : worlds) {
             saved.save();
         }
@@ -212,6 +335,7 @@ public class Main extends ApplicationAdapter {
             world = worlds[dest.ordinal()];
             player.teleportTo(world);
             portalCooldown = 1.6f;
+            audio.play("portal");
         }
     }
 
@@ -249,6 +373,8 @@ public class Main extends ApplicationAdapter {
         unlockMessage = "";
         deathTimer = 0f;
         inMenu = false;
+        paused = false;
+        audio.playGameMusic();
         followPlayer();
     }
 
@@ -282,7 +408,9 @@ public class Main extends ApplicationAdapter {
     private void goToMenu() {
         world.save();
         victory = false;
+        paused = false;
         inMenu = true;
+        audio.playMenuMusic();
     }
 
     private void checkVictory() {
@@ -300,6 +428,7 @@ public class Main extends ApplicationAdapter {
         }
         victory = true;
         addScore(VICTORY_SCORE);
+        audio.play("victory");
     }
 
     private void handleHotkeys() {
@@ -308,32 +437,81 @@ public class Main extends ApplicationAdapter {
                 selected = i;
             }
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_5)) {
+            placeTorch();
+        }
     }
 
     private void handleClick(int button) {
+        if (button == Input.Buttons.RIGHT) {
+            place();
+        } else {
+            mine();
+        }
+    }
+
+    private void mine() {
         if (player.dead) {
             return;
         }
-        if (button == Input.Buttons.LEFT) {
-            Enemy hit = enemyAlongSwing();
-            if (hit != null) {
-                hit.hurt(1f);
-                if (!hit.alive) {
-                    addScore(hit.kind.score);
-                }
-                return;
+        Enemy hit = enemyAlongSwing();
+        if (hit != null) {
+            hit.hurt(1f);
+            audio.play("hit");
+            if (!hit.alive) {
+                addScore(hit.kind.score);
+                audio.play("die");
             }
-            if (world.inBounds(player.targetX, player.targetY)) {
-                BlockType block = world.get(player.targetX, player.targetY);
-                if (block.breakable) {
-                    world.set(player.targetX, player.targetY, BlockType.AIR);
-                }
-            }
-        } else if (button == Input.Buttons.RIGHT) {
-            if (player.canPlaceAt(world, player.placeX, player.placeY)) {
-                world.set(player.placeX, player.placeY, HOTBAR[selected]);
+            return;
+        }
+        if (world.inBounds(player.targetX, player.targetY)) {
+            BlockType block = world.get(player.targetX, player.targetY);
+            if (block.breakable) {
+                world.set(player.targetX, player.targetY, BlockType.AIR);
+                audio.play("break");
             }
         }
+    }
+
+    private void place() {
+        if (player.dead) {
+            return;
+        }
+        if (player.canPlaceAt(world, player.placeX, player.placeY)) {
+            world.set(player.placeX, player.placeY, HOTBAR[selected]);
+            audio.play("place");
+        }
+    }
+
+    private void placeTorch() {
+        if (player.dead) {
+            return;
+        }
+        if (player.canPlaceAt(world, player.placeX, player.placeY)) {
+            world.set(player.placeX, player.placeY, BlockType.TORCH);
+            audio.play("place");
+            return;
+        }
+        int px = floor(player.centerX());
+        int py = floor(player.y + 1f);
+        int[] tryX = {px - 1, px + 1, px, px, px - 2, px + 2};
+        int[] tryY = {py, py, py + 1, py + 2, py, py};
+        for (int i = 0; i < tryX.length; i++) {
+            if (player.canPlaceAt(world, tryX[i], tryY[i])) {
+                world.set(tryX[i], tryY[i], BlockType.TORCH);
+                audio.play("place");
+                return;
+            }
+        }
+    }
+
+    private int hotbarSlotAt(float x, float y) {
+        for (int i = 0; i < hotbarSlots.length; i++) {
+            if (hotbarSlots[i].contains(x, y)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private Enemy enemyAlongSwing() {
@@ -457,12 +635,15 @@ public class Main extends ApplicationAdapter {
 
     private void drawUi() {
         float width = Gdx.graphics.getWidth();
+        float height = Gdx.graphics.getHeight();
         float s = GameFonts.uiScale();
         float slot = 52f * s;
         float pad = 6f * s;
         float barWidth = HOTBAR.length * (slot + pad) - pad;
         float barX = (width - barWidth) * 0.5f;
         float barY = 18f * s;
+        float btnSize = 48f * s;
+        pauseButton.set(width - btnSize - 12f * s, height - btnSize - 12f * s, btnSize, btnSize);
 
         shapes.setProjectionMatrix(uiCamera.combined);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
@@ -471,11 +652,21 @@ public class Main extends ApplicationAdapter {
         shapes.rect(barX - 10f * s, barY - 10f * s, barWidth + 20f * s, slot + 20f * s);
         for (int i = 0; i < HOTBAR.length; i++) {
             float sx = barX + i * (slot + pad);
+            hotbarSlots[i].set(sx - 3f * s, barY - 3f * s, slot + 6f * s, slot + 6f * s);
             shapes.setColor(i == selected ? 0.95f : 0.18f, i == selected ? 0.95f : 0.18f, i == selected ? 0.95f : 0.2f, 1f);
             shapes.rect(sx - 3f * s, barY - 3f * s, slot + 6f * s, slot + 6f * s);
             shapes.setColor(0.12f, 0.12f, 0.14f, 0.9f);
             shapes.rect(sx, barY, slot, slot);
         }
+        shapes.setColor(0f, 0f, 0f, 0.45f);
+        shapes.rect(pauseButton.x - 3f * s, pauseButton.y - 3f * s, btnSize + 6f * s, btnSize + 6f * s);
+        shapes.setColor(0.2f, 0.22f, 0.26f, 0.9f);
+        shapes.rect(pauseButton.x, pauseButton.y, btnSize, btnSize);
+        shapes.setColor(0.92f, 0.92f, 0.95f, 1f);
+        float barW = btnSize * 0.16f;
+        float barH = btnSize * 0.52f;
+        shapes.rect(pauseButton.x + btnSize * 0.28f, pauseButton.y + (btnSize - barH) * 0.5f, barW, barH);
+        shapes.rect(pauseButton.x + btnSize * 0.56f, pauseButton.y + (btnSize - barH) * 0.5f, barW, barH);
         shapes.end();
 
         batch.setProjectionMatrix(uiCamera.combined);
@@ -486,7 +677,7 @@ public class Main extends ApplicationAdapter {
             batch.draw(atlas.region(HOTBAR[i]), sx + 8f * s, barY + 8f * s, slot - 16f * s, slot - 16f * s);
         }
         font.setColor(Color.WHITE);
-        font.draw(batch, world.level.shortTitle + " — " + world.level.title, 16f * s, Gdx.graphics.getHeight() - 16f * s);
+        font.draw(batch, world.level.shortTitle + " — " + world.level.title, 16f * s, height - 16f * s);
         String hint;
         Level pair = world.level.pair();
         if (!pair.unlocked(score)) {
@@ -496,17 +687,24 @@ public class Main extends ApplicationAdapter {
         } else {
             hint = "Очки: " + score + "  ·  портал справа ведёт в парный мир";
         }
-        font.draw(batch, hint, 16f * s, Gdx.graphics.getHeight() - 38f * s);
-        font.draw(batch, "A/D — ходить   Пробел — прыжок   ЛКМ — бить / ломать   ПКМ — ставить   5 — факел   Esc — меню", 16f * s, Gdx.graphics.getHeight() - 60f * s);
+        font.draw(batch, hint, 16f * s, height - 38f * s);
+        font.draw(batch, controlHint(), 16f * s, height - 60f * s);
         if (player.dead) {
             font.setColor(1f, 0.35f, 0.28f, 1f);
             layout.setText(font, "Вы погибли — возрождение...");
-            font.draw(batch, layout, (width - layout.width) * 0.5f, Gdx.graphics.getHeight() * 0.55f);
+            font.draw(batch, layout, (width - layout.width) * 0.5f, height * 0.55f);
             font.setColor(Color.WHITE);
         }
         layout.setText(font, "Очки " + score);
-        font.draw(batch, layout, width - layout.width - 16f * s, Gdx.graphics.getHeight() - 16f * s);
+        font.draw(batch, layout, pauseButton.x - 12f * s - layout.width, height - 16f * s);
         batch.end();
+    }
+
+    private String controlHint() {
+        if (touchControls.enabled) {
+            return "Тап — бить / ломать   кнопки — строить, факел   слоты — выбор блока   II — пауза";
+        }
+        return "A/D — ходить   Пробел — прыжок   ЛКМ — бить / ломать   ПКМ — ставить   5 — факел   Esc — пауза";
     }
 
     private void drawHealthBar(float width) {

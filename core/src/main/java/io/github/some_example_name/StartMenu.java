@@ -11,11 +11,12 @@ import io.github.some_example_name.world.BlockType;
 import io.github.some_example_name.world.Level;
 import io.github.some_example_name.world.TileAtlas;
 
-/** Start window with clickable level cards. Locked levels need score. */
 public final class StartMenu {
     private final Rectangle[] cards;
     private final Rectangle victoryCard = new Rectangle();
     private final Rectangle victoryButton = new Rectangle();
+    private final Rectangle musicRow = new Rectangle();
+    private final Rectangle soundRow = new Rectangle();
     private final GlyphLayout layout = new GlyphLayout();
     private int hovered = -1;
     private float s = 1f;
@@ -34,7 +35,7 @@ public final class StartMenu {
         int n = cards.length;
         float gap = u(12);
         float header = u(150);
-        float footer = u(52);
+        float footer = u(130);
         cardW = Math.min(width - u(40), u(720));
         cardH = u(110);
         float need = header + footer + n * cardH + (n - 1) * gap;
@@ -51,6 +52,11 @@ public final class StartMenu {
         for (int i = 0; i < cards.length; i++) {
             cards[i].set(x, y - i * (cardH + gap), cardW, cardH);
         }
+        float rowW = Math.min(u(340), width * 0.42f);
+        float rowH = Math.min(u(46), footer * 0.34f);
+        float rowY = Math.min(u(14), footer * 0.1f);
+        musicRow.set(u(20), rowY, rowW, rowH);
+        soundRow.set(width - u(20) - rowW, rowY, rowW, rowH);
     }
 
     public void updateHover() {
@@ -68,6 +74,14 @@ public final class StartMenu {
 
     public boolean clickedVictoryMenu() {
         return victoryButton.contains(mouseX(), mouseY());
+    }
+
+    public boolean clickedMusic(float x, float y) {
+        return musicRow.contains(x, y);
+    }
+
+    public boolean clickedSound(float x, float y) {
+        return soundRow.contains(x, y);
     }
 
     public void drawVictory(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font,
@@ -135,7 +149,7 @@ public final class StartMenu {
     }
 
     public void draw(SpriteBatch batch, ShapeRenderer shapes, BitmapFont font, TileAtlas atlas,
-                     float width, float height, int score) {
+                     float width, float height, int score, GameAudio audio) {
         updateHover();
         drawBackground(batch, atlas, width, height);
 
@@ -163,6 +177,8 @@ public final class StartMenu {
             }
             shapes.rect(card.x, card.y, card.width, card.height);
         }
+        volumeRow(shapes, musicRow);
+        volumeRow(shapes, soundRow);
         shapes.end();
 
         float icon = Math.min(u(72), cardH - u(24));
@@ -217,10 +233,25 @@ public final class StartMenu {
         font.getData().setScale(1.05f);
         font.setColor(0.7f, 0.7f, 0.66f, 1f);
         layout.setText(font, "Нажмите карточку     зомби +5     магма +8     зачистка +20");
-        font.draw(batch, layout, (width - layout.width) * 0.5f, u(34));
+        font.draw(batch, layout, (width - layout.width) * 0.5f, musicRow.y + musicRow.height + u(14));
+
+        font.getData().setScale(1.05f);
+        font.setColor(0.85f, 0.87f, 0.9f, 1f);
+        font.draw(batch, "Музыка:  " + Math.round(audio.musicVolume() * 100f) + "%",
+            musicRow.x + u(16), musicRow.y + musicRow.height * 0.5f + u(8));
+        font.draw(batch, "Звуки:  " + Math.round(audio.soundVolume() * 100f) + "%",
+            soundRow.x + u(16), soundRow.y + soundRow.height * 0.5f + u(8));
         batch.end();
         font.getData().setScale(1f);
         batch.setColor(Color.WHITE);
+    }
+
+    private void volumeRow(ShapeRenderer shapes, Rectangle row) {
+        boolean hot = row.contains(mouseX(), mouseY());
+        shapes.setColor(0f, 0f, 0f, 0.4f);
+        shapes.rect(row.x + u(3), row.y - u(3), row.width, row.height);
+        shapes.setColor(hot ? 0.3f : 0.2f, hot ? 0.32f : 0.22f, hot ? 0.4f : 0.3f, 0.95f);
+        shapes.rect(row.x, row.y, row.width, row.height);
     }
 
     private float u(float px) {
